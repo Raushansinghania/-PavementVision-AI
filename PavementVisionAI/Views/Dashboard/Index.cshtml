@@ -1,0 +1,371 @@
+@using System.Text.Json
+@model DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+    var mlHealth = ViewBag.MLHealth as MLServiceHealthDto;
+    var canEdit = User.IsInRole(AppRoles.Administrator) || User.IsInRole(AppRoles.RoadInspector);
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">Infrastructure Analytics Dashboard</h2>
+        <p class="text-muted small mb-0">Live pavement telemetry, defect detection metrics, and inspection alerts from SQL Server.</p>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        @if (mlHealth?.IsOnline == true)
+        {
+            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+                <i class="fa-solid fa-circle-check me-1"></i>CV Engine: @mlHealth.AnalysisMode
+            </span>
+        }
+        else
+        {
+            <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-3 py-2" title="@mlHealth?.Message">
+                <i class="fa-solid fa-triangle-exclamation me-1"></i>CV Engine: Offline (Fallback Ready)
+            </span>
+        }
+        @if (canEdit)
+        {
+            <a asp-controller="Upload" asp-action="Index" class="btn btn-primary btn-sm px-3">
+                <i class="fa-solid fa-cloud-arrow-up me-1"></i> Upload Photos
+            </a>
+            <a asp-controller="Roads" asp-action="Create" class="btn btn-outline-primary btn-sm px-3">
+                <i class="fa-solid fa-plus me-1"></i> Add Road
+            </a>
+        }
+        <a asp-controller="History" asp-action="Index" class="btn btn-outline-secondary btn-sm px-3">
+            <i class="fa-solid fa-clock-rotate-left me-1"></i> Compare History
+        </a>
+    </div>
+</div>
+
+<!-- Top 6 KPI Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-2">
+        <div class="pv-card pv-kpi-card h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="pv-kpi-label">Total Roads</div>
+                    <div class="pv-kpi-value mt-1">@Model.TotalRoads</div>
+                </div>
+                <div class="pv-kpi-icon bg-primary-subtle text-primary"><i class="fa-solid fa-road"></i></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-2">
+        <div class="pv-card pv-kpi-card h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="pv-kpi-label">Total Inspections</div>
+                    <div class="pv-kpi-value mt-1">@Model.TotalInspections</div>
+                </div>
+                <div class="pv-kpi-icon bg-info-subtle text-info"><i class="fa-solid fa-clipboard-list"></i></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-2">
+        <div class="pv-card pv-kpi-card h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="pv-kpi-label">Images Analysed</div>
+                    <div class="pv-kpi-value mt-1">@Model.TotalImagesAnalysed</div>
+                </div>
+                <div class="pv-kpi-icon bg-success-subtle text-success"><i class="fa-solid fa-images"></i></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-2">
+        <div class="pv-card pv-kpi-card h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="pv-kpi-label">Potholes Detected</div>
+                    <div class="pv-kpi-value mt-1">@Model.TotalPotholesDetected</div>
+                </div>
+                <div class="pv-kpi-icon bg-warning-subtle text-warning"><i class="fa-solid fa-circle-dot"></i></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-2">
+        <div class="pv-card pv-kpi-card h-100">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="pv-kpi-label">Cracks Detected</div>
+                    <div class="pv-kpi-value mt-1">@Model.TotalCracksDetected</div>
+                </div>
+                <div class="pv-kpi-icon bg-secondary-subtle text-dark"><i class="fa-solid fa-bolt"></i></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-2">
+        <div class="pv-card pv-kpi-card h-100 border-danger-subtle">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <div class="pv-kpi-label text-danger">Critical Roads</div>
+                    <div class="pv-kpi-value text-danger mt-1">@Model.CriticalRoads</div>
+                </div>
+                <div class="pv-kpi-icon bg-danger-subtle text-danger"><i class="fa-solid fa-triangle-exclamation"></i></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row 1 -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-4">
+        <div class="pv-card p-3 h-100">
+            <h6 class="fw-bold mb-3"><i class="fa-solid fa-chart-pie text-primary me-2"></i>Road Condition Distribution</h6>
+            <div style="height:240px;"><canvas id="conditionChart"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="pv-card p-3 h-100">
+            <h6 class="fw-bold mb-3"><i class="fa-solid fa-chart-column text-info me-2"></i>Monthly Inspection Statistics</h6>
+            <div style="height:240px;"><canvas id="monthlyChart"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="pv-card p-3 h-100">
+            <h6 class="fw-bold mb-3"><i class="fa-solid fa-chart-line text-success me-2"></i>Road Quality Trends (Avg Score)</h6>
+            <div style="height:240px;"><canvas id="trendChart"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row 2 -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <div class="pv-card p-3 h-100">
+            <h6 class="fw-bold mb-3"><i class="fa-solid fa-magnifying-glass-chart text-warning me-2"></i>Pothole vs Crack &amp; Defect Breakdown</h6>
+            <div style="height:240px;"><canvas id="defectChart"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="pv-card p-3 h-100">
+            <h6 class="fw-bold mb-3"><i class="fa-solid fa-gauge-high text-danger me-2"></i>Damage Severity Distribution</h6>
+            <div style="height:240px;"><canvas id="severityChart"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<!-- Critical Alerts & Recent Inspections -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-5">
+        <div class="pv-card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0"><i class="fa-solid fa-siren-on text-danger me-2"></i>Critical &amp; Poor Road Alerts</h6>
+                <a asp-controller="Assessments" asp-action="Index" class="small text-decoration-none">View All</a>
+            </div>
+            @if (Model.CriticalRoadAlerts.Any())
+            {
+                <div class="list-group list-group-flush">
+                    @foreach (var alert in Model.CriticalRoadAlerts)
+                    {
+                        <a asp-controller="Assessments" asp-action="Details" asp-route-id="@alert.Id" class="list-group-item list-group-item-action px-0">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="fw-semibold small">@alert.Road?.RoadCode — @alert.Road?.Name</div>
+                                    <div class="text-muted" style="font-size:0.78rem;">@alert.TotalDamageCount defect(s) &bull; @alert.AssessedAt.ToString("MMM dd, yyyy")</div>
+                                </div>
+                                <div class="text-end">
+                                    <span class="badge badge-condition-@alert.ConditionCategory">@alert.ConditionCategory (@alert.ConditionScore.ToString("F0"))</span>
+                                </div>
+                            </div>
+                        </a>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="text-center text-muted py-4 small">No critical or poor road alerts currently active.</div>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="pv-card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0"><i class="fa-solid fa-clock-rotate-left text-primary me-2"></i>Recent Inspections</h6>
+                <a asp-controller="Assessments" asp-action="Index" class="small text-decoration-none">All Assessments</a>
+            </div>
+            @if (Model.RecentInspections.Any())
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm pv-table mb-0">
+                        <thead>
+                            <tr>
+                                <th>Code</th>
+                                <th>Road</th>
+                                <th>Inspector</th>
+                                <th>Date</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var insp in Model.RecentInspections)
+                            {
+                                <tr>
+                                    <td class="fw-semibold small">@insp.InspectionCode</td>
+                                    <td class="small">@insp.Road?.RoadCode — @insp.Road?.Name</td>
+                                    <td class="small text-muted">@(insp.Inspector?.FullName ?? insp.Inspector?.Email)</td>
+                                    <td class="small text-muted">@insp.InspectionDate.ToString("MMM dd")</td>
+                                    <td><span class="badge bg-light text-dark border">@insp.Status</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <div class="text-center text-muted py-4 small">No inspections recorded yet.</div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Recently Uploaded Photographs & Latest Activity -->
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="pv-card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0"><i class="fa-solid fa-camera text-info me-2"></i>Recently Uploaded Road Photographs</h6>
+                @if (canEdit)
+                {
+                    <a asp-controller="Upload" asp-action="Index" class="small text-decoration-none">Upload More</a>
+                }
+            </div>
+            @if (Model.RecentImages.Any())
+            {
+                <div class="row g-2">
+                    @foreach (var img in Model.RecentImages)
+                    {
+                        <div class="col-6 col-md-4">
+                            <a asp-controller="Roads" asp-action="Details" asp-route-id="@img.RoadId" class="text-decoration-none text-dark d-block border rounded-3 overflow-hidden bg-light h-100">
+                                <img src="@(img.AnnotatedFilePath ?? img.RelativeFilePath)" alt="@img.OriginalFileName" class="w-100" style="height:105px;object-fit:cover;" />
+                                <div class="p-2">
+                                    <div class="fw-semibold text-truncate" style="font-size:0.78rem;">@img.Road?.RoadCode</div>
+                                    <div class="text-muted text-truncate" style="font-size:0.72rem;">@img.ProcessingStatus &bull; @img.UploadedAt.ToString("MMM dd")</div>
+                                </div>
+                            </a>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="text-center text-muted py-4 small">No road photographs uploaded yet.</div>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="pv-card p-3 h-100">
+            <h6 class="fw-bold mb-3"><i class="fa-solid fa-list-check text-secondary me-2"></i>Latest System Activity</h6>
+            @if (Model.LatestActivity.Any())
+            {
+                <div class="d-flex flex-column gap-2">
+                    @foreach (var act in Model.LatestActivity)
+                    {
+                        <div class="border-bottom pb-2">
+                            <div class="d-flex justify-content-between small">
+                                <span class="fw-semibold text-primary">@act.Action</span>
+                                <span class="text-muted">@act.CreatedAt.ToString("MMM dd HH:mm")</span>
+                            </div>
+                            <div class="small text-dark">@act.Details</div>
+                            <div class="text-muted" style="font-size:0.74rem;">@(act.UserEmail ?? "System")</div>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="text-center text-muted py-4 small">No activity logged yet.</div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const conditionLabels = @Html.Raw(JsonSerializer.Serialize(Model.ConditionLabels));
+    const conditionCounts = @Html.Raw(JsonSerializer.Serialize(Model.ConditionCounts));
+    const monthlyLabels = @Html.Raw(JsonSerializer.Serialize(Model.MonthlyLabels));
+    const monthlyCounts = @Html.Raw(JsonSerializer.Serialize(Model.MonthlyInspectionCounts));
+    const trendScores = @Html.Raw(JsonSerializer.Serialize(Model.QualityTrendScores));
+    const defectLabels = @Html.Raw(JsonSerializer.Serialize(Model.DefectComparisonLabels));
+    const defectCounts = @Html.Raw(JsonSerializer.Serialize(Model.DefectComparisonCounts));
+    const severityLabels = @Html.Raw(JsonSerializer.Serialize(Model.SeverityLabels));
+    const severityCounts = @Html.Raw(JsonSerializer.Serialize(Model.SeverityCounts));
+
+    new Chart(document.getElementById("conditionChart"), {
+        type: "doughnut",
+        data: {
+            labels: conditionLabels,
+            datasets: [{
+                data: conditionCounts,
+                backgroundColor: ["#16A34A", "#D97706", "#EA580C", "#DC2626"],
+                borderWidth: 2
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
+    });
+
+    new Chart(document.getElementById("monthlyChart"), {
+        type: "bar",
+        data: {
+            labels: monthlyLabels,
+            datasets: [{
+                label: "Inspections",
+                data: monthlyCounts,
+                backgroundColor: "#1D4ED8",
+                borderRadius: 6
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+
+    new Chart(document.getElementById("trendChart"), {
+        type: "line",
+        data: {
+            labels: monthlyLabels,
+            datasets: [{
+                label: "Avg Condition Score",
+                data: trendScores,
+                borderColor: "#0EA5E9",
+                backgroundColor: "rgba(14,165,233,0.15)",
+                fill: true,
+                tension: 0.35
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 100 } } }
+    });
+
+    new Chart(document.getElementById("defectChart"), {
+        type: "bar",
+        data: {
+            labels: defectLabels,
+            datasets: [{
+                label: "Detected Defects",
+                data: defectCounts,
+                backgroundColor: ["#DC2626", "#EA580C", "#D97706", "#9333EA", "#0284C7", "#0D9488"],
+                borderRadius: 6
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+
+    new Chart(document.getElementById("severityChart"), {
+        type: "bar",
+        data: {
+            labels: severityLabels,
+            datasets: [{
+                label: "Defect Count",
+                data: severityCounts,
+                backgroundColor: ["#16A34A", "#D97706", "#EA580C", "#DC2626"],
+                borderRadius: 6
+            }]
+        },
+        options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+</script>
+}

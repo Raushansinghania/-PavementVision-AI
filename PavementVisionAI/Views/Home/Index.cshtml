@@ -1,0 +1,192 @@
+﻿@{
+    ViewData["Title"] = "Automated Road Pavement Condition Assessment";
+    ViewData["UsePublicLayout"] = true;
+    var mlHealth = ViewBag.MLHealth as MLServiceHealthDto;
+}
+
+<nav class="navbar navbar-expand-lg navbar-dark py-3" style="background:#07162B; border-bottom:1px solid rgba(255,255,255,0.08);">
+    <div class="container">
+        <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" asp-controller="Home" asp-action="Index">
+            <img src="~/images/logo.svg" alt="Logo" width="34" height="34" />
+            <span>PavementVision AI</span>
+        </a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#landingNav">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="landingNav">
+            <ul class="navbar-nav ms-auto align-items-lg-center gap-2">
+                <li class="nav-item"><a class="nav-link text-light" href="#capabilities">Capabilities</a></li>
+                <li class="nav-item"><a class="nav-link text-light" href="#workflow">Workflow</a></li>
+                <li class="nav-item"><a class="nav-link text-light" href="#roles">Roles</a></li>
+                @if (User.Identity?.IsAuthenticated ?? false)
+                {
+                    <li class="nav-item ms-lg-2">
+                        <a asp-controller="Dashboard" asp-action="Index" class="btn btn-info text-white fw-semibold px-3">
+                            <i class="fa-solid fa-gauge-high me-1"></i> Open Dashboard
+                        </a>
+                    </li>
+                }
+                else
+                {
+                    <li class="nav-item ms-lg-2">
+                        <a asp-controller="Account" asp-action="Login" class="btn btn-outline-light px-3">Sign In</a>
+                    </li>
+                    <li class="nav-item">
+                        <a asp-controller="Account" asp-action="Register" class="btn btn-info text-white fw-semibold px-3">Get Started</a>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<section class="pv-hero py-5">
+    <div class="container py-4">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-7">
+                <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-3" style="background:rgba(14,165,233,0.18); border:1px solid rgba(56,189,248,0.35);">
+                    <span class="badge bg-info text-dark">AI + OpenCV</span>
+                    <span class="small text-info fw-semibold">Intelligent Road Infrastructure Analytics</span>
+                </div>
+                <h1 class="display-5 fw-bold mb-3">Automatic Assessment of Pavement Condition Based on Road Photographs</h1>
+                <p class="lead text-light opacity-75 mb-4">
+                    Detect potholes, longitudinal &amp; transverse cracks, alligator cracking, and surface deterioration from field photographs.
+                    Compute configurable pavement condition scores, monitor road degradation over time, and export audit-ready PDF inspection reports.
+                </p>
+                <div class="d-flex flex-wrap gap-3">
+                    @if (User.Identity?.IsAuthenticated ?? false)
+                    {
+                        <a asp-controller="Dashboard" asp-action="Index" class="btn btn-info btn-lg text-white fw-semibold px-4">
+                            <i class="fa-solid fa-chart-line me-2"></i>Go to Analytics Dashboard
+                        </a>
+                        @if (User.IsInRole(AppRoles.Administrator) || User.IsInRole(AppRoles.RoadInspector))
+                        {
+                            <a asp-controller="Upload" asp-action="Index" class="btn btn-outline-light btn-lg px-4">
+                                <i class="fa-solid fa-cloud-arrow-up me-2"></i>Upload Road Photos
+                            </a>
+                        }
+                        else
+                        {
+                            <a asp-controller="Assessments" asp-action="Index" class="btn btn-outline-light btn-lg px-4">
+                                <i class="fa-solid fa-clipboard-check me-2"></i>View Assessments
+                            </a>
+                        }
+                    }
+                    else
+                    {
+                        <a asp-controller="Account" asp-action="Login" class="btn btn-info btn-lg text-white fw-semibold px-4">
+                            <i class="fa-solid fa-right-to-bracket me-2"></i>Sign In to Platform
+                        </a>
+                        <a asp-controller="Account" asp-action="Register" class="btn btn-outline-light btn-lg px-4">
+                            <i class="fa-solid fa-user-plus me-2"></i>Inspector Registration
+                        </a>
+                    }
+                </div>
+                <div class="mt-4 d-flex flex-wrap gap-4 small text-light opacity-75">
+                    <span><i class="fa-solid fa-check-circle text-info me-1"></i>ASP.NET Core MVC + SQL Server</span>
+                    <span><i class="fa-solid fa-check-circle text-info me-1"></i>Python OpenCV / YOLO Ready</span>
+                    <span><i class="fa-solid fa-check-circle text-info me-1"></i>QuestPDF Executive Reports</span>
+                </div>
+            </div>
+            <div class="col-lg-5">
+                <div class="p-4 rounded-4" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.14); backdrop-filter:blur(8px);">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="fw-semibold"><i class="fa-solid fa-microchip text-info me-2"></i>Vision Service Status</span>
+                        @if (mlHealth?.IsOnline == true)
+                        {
+                            <span class="badge bg-success">ONLINE &bull; @mlHealth.AnalysisMode</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-warning text-dark">OFFLINE (Demo Fallback Ready)</span>
+                        }
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <div class="p-3 rounded-3" style="background:rgba(15,23,42,0.55);">
+                                <div class="small text-info">Defect Classes</div>
+                                <div class="h5 fw-bold mb-0">6 Categories</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="p-3 rounded-3" style="background:rgba(15,23,42,0.55);">
+                                <div class="small text-info">Condition Scale</div>
+                                <div class="h5 fw-bold mb-0">0 – 100 Pts</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="small text-light opacity-75">
+                        <strong>Transparency Guarantee:</strong> PavementVision AI clearly separates verified trained YOLO model predictions from experimental OpenCV heuristics and offline demo mode.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section id="capabilities" class="py-5 bg-white">
+    <div class="container py-3">
+        <div class="text-center mb-5">
+            <h2 class="fw-bold text-dark">End-to-End Pavement Engineering Platform</h2>
+            <p class="text-muted">Built for civil engineers, municipal road departments, and field inspection teams.</p>
+        </div>
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="pv-card p-4 h-100">
+                    <div class="pv-kpi-icon bg-primary-subtle text-primary mb-3"><i class="fa-solid fa-camera-retro"></i></div>
+                    <h5 class="fw-bold">Multi-Photo Field Ingestion</h5>
+                    <p class="text-muted small mb-0">Drag-and-drop JPG/PNG uploads with server-side binary signature validation, metadata tagging, and secure storage.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="pv-card p-4 h-100">
+                    <div class="pv-kpi-icon bg-info-subtle text-info mb-3"><i class="fa-solid fa-draw-polygon"></i></div>
+                    <h5 class="fw-bold">YOLO &amp; OpenCV Defect Detection</h5>
+                    <p class="text-muted small mb-0">Identifies potholes, longitudinal/transverse/alligator cracks, surface deterioration, and road patches with bounding boxes.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="pv-card p-4 h-100">
+                    <div class="pv-kpi-icon bg-success-subtle text-success mb-3"><i class="fa-solid fa-file-pdf"></i></div>
+                    <h5 class="fw-bold">PDF Inspection Reports</h5>
+                    <p class="text-muted small mb-0">Generates downloadable executive PDF reports embedding original and annotated photographs, scores, and maintenance guidance.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section id="workflow" class="py-5" style="background:#F1F5F9;">
+    <div class="container py-2">
+        <div class="row g-4 align-items-center">
+            <div class="col-lg-6">
+                <h3 class="fw-bold mb-3">Configurable Condition Scoring</h3>
+                <p class="text-muted">Every assessment evaluates defect category weights, severity multipliers, and affected image area against administrator-configurable thresholds:</p>
+                <div class="d-flex flex-column gap-2">
+                    <div class="d-flex justify-content-between p-2 px-3 bg-white rounded border"><span><span class="badge badge-condition-Good me-2">GOOD</span> Optimal Surface</span><strong>80 – 100</strong></div>
+                    <div class="d-flex justify-content-between p-2 px-3 bg-white rounded border"><span><span class="badge badge-condition-Moderate me-2">MODERATE</span> Preventive Care</span><strong>60 – 79</strong></div>
+                    <div class="d-flex justify-content-between p-2 px-3 bg-white rounded border"><span><span class="badge badge-condition-Poor me-2">POOR</span> Priority Rehabilitation</span><strong>40 – 59</strong></div>
+                    <div class="d-flex justify-content-between p-2 px-3 bg-white rounded border"><span><span class="badge badge-condition-Critical me-2">CRITICAL</span> Immediate Action</span><strong>0 – 39</strong></div>
+                </div>
+                <p class="small text-muted mt-2 mb-0">* Configurable evaluation scale; engineers can review and override any assessment with full audit trail.</p>
+            </div>
+            <div class="col-lg-6" id="roles">
+                <div class="pv-card p-4">
+                    <h4 class="fw-bold mb-3">Role-Based Access Control</h4>
+                    <ul class="list-unstyled mb-0 d-flex flex-column gap-3">
+                        <li><strong><i class="fa-solid fa-shield-halved text-primary me-2"></i>Administrator:</strong> Full system analytics, user management, road CRUD, scoring configuration, and audit logs.</li>
+                        <li><strong><i class="fa-solid fa-helmet-safety text-info me-2"></i>Road Inspector:</strong> Register roads, upload field photographs, run AI detection, review results, and generate PDF reports.</li>
+                        <li><strong><i class="fa-solid fa-eye text-secondary me-2"></i>Viewer:</strong> Read-only access to approved road records, condition history, and inspection reports.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<footer class="py-4 text-center text-light small" style="background:#07162B;">
+    <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>PavementVision AI &bull; Automatic Assessment of Pavement Condition Based on Road Photographs</span>
+        <a asp-controller="Home" asp-action="Privacy" class="text-info text-decoration-none">Privacy &amp; Data Policy</a>
+    </div>
+</footer>

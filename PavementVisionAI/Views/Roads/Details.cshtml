@@ -1,0 +1,178 @@
+@model RoadDetailsViewModel
+@{
+    ViewData["Title"] = Model.Road.RoadCode;
+    var canEdit = User.IsInRole(AppRoles.Administrator) || User.IsInRole(AppRoles.RoadInspector);
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <div class="small text-primary fw-bold">@Model.Road.RoadCode &bull; @Model.Road.RoadType</div>
+        <h2 class="fw-bold mb-1">@Model.Road.Name</h2>
+        <p class="text-muted small mb-0"><i class="fa-solid fa-location-dot me-1"></i>@Model.Road.Location &mdash; @Model.Road.City, @Model.Road.State</p>
+    </div>
+    <div class="d-flex gap-2">
+        @if (canEdit)
+        {
+            <a asp-controller="Upload" asp-action="Index" asp-route-roadId="@Model.Road.Id" class="btn btn-primary btn-sm">
+                <i class="fa-solid fa-cloud-arrow-up me-1"></i>Upload Road Photos
+            </a>
+            <a asp-action="Edit" asp-route-id="@Model.Road.Id" class="btn btn-outline-secondary btn-sm">
+                <i class="fa-solid fa-pen me-1"></i>Edit
+            </a>
+        }
+        <a asp-controller="History" asp-action="Index" asp-route-roadId="@Model.Road.Id" class="btn btn-outline-info btn-sm">
+            <i class="fa-solid fa-chart-line me-1"></i>Condition History
+        </a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="pv-card p-3">
+            <div class="small text-muted">Segment Length</div>
+            <div class="h4 fw-bold mb-0">@Model.Road.LengthKm.ToString("F2") km</div>
+            <div class="small text-muted mt-1">Surface: @(Model.Road.SurfaceMaterial ?? "Asphalt")</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="pv-card p-3">
+            <div class="small text-muted">Total Inspections</div>
+            <div class="h4 fw-bold mb-0">@Model.Inspections.Count</div>
+            <div class="small text-muted mt-1">Added @Model.Road.DateAdded.ToString("MMM dd, yyyy")</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="pv-card p-3">
+            <div class="small text-muted">Avg Condition Score</div>
+            <div class="h4 fw-bold mb-0">@(Model.AverageScore.HasValue ? $"{Model.AverageScore:F1} / 100" : "N/A")</div>
+            <div class="small text-muted mt-1">Across @Model.Assessments.Count assessment(s)</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="pv-card p-3">
+            <div class="small text-muted">Total Defects Found</div>
+            <div class="h4 fw-bold mb-0">@Model.TotalDefectsFound</div>
+            <div class="small text-muted mt-1">Status: @(Model.Road.IsApproved ? "Approved" : "Pending Approval")</div>
+        </div>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.Road.Description))
+{
+    <div class="pv-card p-3 mb-4">
+        <h6 class="fw-bold mb-1">Road Description</h6>
+        <p class="small text-muted mb-0">@Model.Road.Description</p>
+    </div>
+}
+
+<div class="pv-card p-3">
+    <h5 class="fw-bold mb-3">Assessment History for @Model.Road.RoadCode</h5>
+    @if (Model.Assessments.Any())
+    {
+        <div class="table-responsive">
+            <table class="table pv-table mb-0">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Preview</th>
+                        <th>Score</th>
+                        <th>Condition</th>
+                        <th>Defects</th>
+                        <th>Analysis Mode</th>
+                        <th>Inspector</th>
+                        <th class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var a in Model.Assessments)
+                    {
+                        <tr>
+                            <td class="small">@a.AssessedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                            <td>
+                                <img src="@(a.RoadImage?.AnnotatedFilePath ?? a.RoadImage?.RelativeFilePath)" alt="Road" class="rounded border" style="width:72px;height:48px;object-fit:cover;" />
+                            </td>
+                            <td class="fw-bold">@a.ConditionScore.ToString("F1")</td>
+                            <td><span class="badge badge-condition-@a.ConditionCategory">@a.ConditionCategory</span></td>
+                            <td class="small">@a.TotalDamageCount (@a.PotholeCount potholes, @a.CrackCount cracks)</td>
+                            <td class="small"><span class="badge bg-light text-dark border">@a.AnalysisMode</span></td>
+                            <td class="small">@(a.Inspector?.FullName ?? a.Inspector?.Email)</td>
+                            <td class="text-end">
+                                <a asp-controller="Assessments" asp-action="Details" asp-route-id="@a.Id" class="btn btn-sm btn-primary">View Result</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        <div class="text-center py-4 text-muted small">No assessments have been recorded for this road yet.</div>
+    }
+</div>
+
+<div class="pv-card p-3 mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0">Inspection Surveys (@Model.Inspections.Count)</h5>
+        @if (canEdit)
+        {
+            <a asp-controller="Upload" asp-action="Index" asp-route-roadId="@Model.Road.Id" class="btn btn-sm btn-outline-primary">
+                <i class="fa-solid fa-plus me-1"></i>New Inspection
+            </a>
+        }
+    </div>
+    @if (Model.Inspections.Any())
+    {
+        <div class="table-responsive">
+            <table class="table pv-table mb-0">
+                <thead>
+                    <tr>
+                        <th>Inspection Code</th>
+                        <th>Date</th>
+                        <th>Site Location</th>
+                        <th>Inspector</th>
+                        <th>Photos</th>
+                        <th>Weather</th>
+                        <th>Status</th>
+                        @if (canEdit)
+                        {
+                            <th class="text-end">Queue</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var insp in Model.Inspections)
+                    {
+                        var hasPending = insp.RoadImages.Any(img => img.ProcessingStatus != ImageProcessingStatus.Completed);
+                        <tr>
+                            <td class="fw-semibold small">@insp.InspectionCode</td>
+                            <td class="small text-muted">@insp.InspectionDate.ToString("yyyy-MM-dd HH:mm")</td>
+                            <td class="small">@insp.InspectionLocation</td>
+                            <td class="small">@(insp.Inspector?.FullName ?? insp.Inspector?.Email)</td>
+                            <td class="small fw-semibold">@insp.RoadImages.Count</td>
+                            <td class="small text-muted">@(insp.WeatherCondition ?? "—")</td>
+                            <td><span class="badge bg-light text-dark border">@insp.Status</span></td>
+                            @if (canEdit)
+                            {
+                                <td class="text-end">
+                                    @if (hasPending)
+                                    {
+                                        <a asp-controller="Detection" asp-action="Index" class="btn btn-sm btn-warning text-dark">Process Queue</a>
+                                    }
+                                    else
+                                    {
+                                        <span class="small text-muted">Processed</span>
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        <div class="text-center py-4 text-muted small">No inspection surveys recorded for this road yet.</div>
+    }
+</div>

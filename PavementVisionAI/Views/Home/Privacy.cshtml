@@ -1,0 +1,57 @@
+﻿@{
+    ViewData["Title"] = "Privacy & Data Policy";
+    ViewData["UsePublicLayout"] = true;
+}
+
+<nav class="navbar navbar-expand-lg navbar-dark py-3" style="background:#07162B; border-bottom:1px solid rgba(255,255,255,0.08);">
+    <div class="container">
+        <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" asp-controller="Home" asp-action="Index">
+            <img src="~/images/logo.svg" alt="Logo" width="34" height="34" />
+            <span>PavementVision AI</span>
+        </a>
+        <div class="ms-auto d-flex gap-2">
+            <a asp-controller="Home" asp-action="Index" class="btn btn-outline-light btn-sm px-3">Home</a>
+            @if (User.Identity?.IsAuthenticated ?? false)
+            {
+                <a asp-controller="Dashboard" asp-action="Index" class="btn btn-info text-white btn-sm fw-semibold px-3">Open Dashboard</a>
+            }
+            else
+            {
+                <a asp-controller="Account" asp-action="Login" class="btn btn-info text-white btn-sm fw-semibold px-3">Sign In</a>
+            }
+        </div>
+    </div>
+</nav>
+
+<section class="py-5">
+    <div class="container" style="max-width: 860px;">
+        <div class="pv-card p-4 p-md-5">
+            <div class="small text-primary fw-bold text-uppercase mb-1">Governance &amp; Security</div>
+            <h1 class="fw-bold mb-3">Privacy &amp; Road Inspection Data Policy</h1>
+            <p class="text-muted mb-4">
+                PavementVision AI is designed for municipal and civil engineering teams to inspect pavement surfaces securely.
+            </p>
+
+            <h5 class="fw-bold mt-4">1. Collected Inspection Data</h5>
+            <p class="small text-muted">
+                The platform stores road corridor metadata, uploaded road photographs, computer-vision defect detections, condition scores, generated PDF reports, and user account details (name, email, department, and role) in Microsoft SQL Server.
+            </p>
+
+            <h5 class="fw-bold mt-4">2. Photograph Access Control</h5>
+            <p class="small text-muted">
+                Uploaded road photographs under <code>/uploads/</code> and generated PDF inspection reports are restricted to authenticated users. Viewer accounts are limited to approved road corridors only.
+            </p>
+
+            <h5 class="fw-bold mt-4">3. Audit Trail &amp; Engineering Accountability</h5>
+            <p class="small text-muted mb-0">
+                Sign-in events, road modifications, AI analyses, manual score overrides, settings updates, and PDF exports are recorded in the system audit log with timestamps and actor identifiers.
+            </p>
+        </div>
+    </div>
+</section>
+
+<footer class="py-4 text-center text-light small" style="background:#07162B;">
+    <div class="container">
+        PavementVision AI &bull; Automatic Assessment of Pavement Condition Based on Road Photographs
+    </div>
+</footer>

@@ -1,0 +1,25 @@
+@model int
+@{
+    ViewData["Title"] = "Assessment Not Found";
+}
+
+<div class="pv-card p-5 text-center mx-auto my-4" style="max-width:620px;">
+    <div class="text-warning mb-3" style="font-size:2.75rem;">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+    </div>
+    <h3 class="fw-bold mb-2">Assessment Record Not Found</h3>
+    <p class="text-muted small mb-4">
+        The requested pavement assessment (<strong>#@Model</strong>) does not exist, or its associated road and inspection records have been archived or removed.
+    </p>
+    <div class="d-flex flex-wrap justify-content-center gap-2">
+        <a asp-controller="Notifications" asp-action="Index" class="btn btn-primary btn-sm px-3">
+            <i class="fa-solid fa-bell me-1"></i>Back to Notifications
+        </a>
+        <a asp-controller="Assessments" asp-action="Index" class="btn btn-outline-primary btn-sm px-3">
+            <i class="fa-solid fa-clipboard-check me-1"></i>All Assessments
+        </a>
+        <a asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-secondary btn-sm px-3">
+            <i class="fa-solid fa-gauge-high me-1"></i>Return to Dashboard
+        </a>
+    </div>
+</div>

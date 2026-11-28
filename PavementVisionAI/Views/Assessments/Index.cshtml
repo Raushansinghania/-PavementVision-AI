@@ -1,0 +1,116 @@
+@model AssessmentListViewModel
+@{
+    ViewData["Title"] = "Pavement Assessments";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">Pavement Condition Assessments</h2>
+        <p class="text-muted small mb-0">Inspect automated defect detections, severity scores, and engineering review status.</p>
+    </div>
+    @if (User.IsInRole(AppRoles.Administrator) || User.IsInRole(AppRoles.RoadInspector))
+    {
+        <a asp-controller="Upload" asp-action="Index" class="btn btn-primary btn-sm">
+            <i class="fa-solid fa-plus me-1"></i>New Assessment Upload
+        </a>
+    }
+</div>
+
+<div class="pv-card p-3 mb-4">
+    <form method="get" asp-action="Index" class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold">Search</label>
+            <input type="text" name="search" value="@Model.Search" class="form-control" placeholder="Road code, road name, city, or inspection ID..." />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Condition</label>
+            <select name="condition" class="form-select" asp-items="Html.GetEnumSelectList<ConditionCategory>()">
+                <option value="">All Conditions</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Severity</label>
+            <select name="severity" class="form-select" asp-items="Html.GetEnumSelectList<DamageSeverity>()">
+                <option value="">All Severities</option>
+            </select>
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-primary w-100">Filter</button>
+            <a asp-action="Index" class="btn btn-outline-secondary"><i class="fa-solid fa-rotate-left"></i></a>
+        </div>
+    </form>
+</div>
+
+<div class="pv-card overflow-hidden">
+    @if (Model.Assessments.Any())
+    {
+        <div class="table-responsive">
+            <table class="table pv-table mb-0">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Annotated</th>
+                        <th>Road &amp; Inspection</th>
+                        <th>Score</th>
+                        <th>Condition</th>
+                        <th>Severity</th>
+                        <th>Defects</th>
+                        <th>Mode</th>
+                        <th>Assessed</th>
+                        <th class="text-end">Result</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var a in Model.Assessments)
+                    {
+                        <tr>
+                            <td class="fw-bold small">#@a.Id</td>
+                            <td>
+                                <img src="@(a.RoadImage?.AnnotatedFilePath ?? a.RoadImage?.RelativeFilePath)" alt="Road" class="rounded border" style="width:74px;height:48px;object-fit:cover;" />
+                            </td>
+                            <td>
+                                <div class="fw-semibold small">@a.Road?.RoadCode — @a.Road?.Name</div>
+                                <div class="text-muted" style="font-size:0.76rem;">@a.Inspection?.InspectionCode &bull; @a.Road?.City</div>
+                            </td>
+                            <td class="fw-bold">@a.ConditionScore.ToString("F1")</td>
+                            <td>
+                                <span class="badge badge-condition-@a.ConditionCategory">@a.ConditionCategory</span>
+                                @if (a.IsManuallyReviewed)
+                                {
+                                    <div><span class="badge bg-primary-subtle text-primary mt-1" style="font-size:0.65rem;">Reviewed</span></div>
+                                }
+                            </td>
+                            <td class="small fw-semibold">@a.OverallSeverity</td>
+                            <td class="small">@a.TotalDamageCount (@a.PotholeCount P / @a.CrackCount C)</td>
+                            <td class="small">
+                                <span class="badge @(a.IsVerifiedAI ? "bg-success" : "bg-light text-dark border")">@a.AnalysisMode</span>
+                            </td>
+                            <td class="small text-muted">@a.AssessedAt.ToString("MMM dd, yyyy")</td>
+                            <td class="text-end">
+                                <a asp-action="Details" asp-route-id="@a.Id" class="btn btn-sm btn-primary">View Details</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_Pagination" model="Model.Pagination" />
+    }
+    else
+    {
+        <div class="p-5 text-center text-muted small">No assessments match your current filter.</div>
+    }
+</div>
+
+@section Scripts {
+<script>
+    @if (Model.ConditionFilter.HasValue)
+    {
+        <text>document.querySelector("select[name='condition']").value = "@((int)Model.ConditionFilter.Value)";</text>
+    }
+    @if (Model.SeverityFilter.HasValue)
+    {
+        <text>document.querySelector("select[name='severity']").value = "@((int)Model.SeverityFilter.Value)";</text>
+    }
+</script>
+}

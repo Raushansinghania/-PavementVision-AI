@@ -1,0 +1,330 @@
+@model AssessmentResultViewModel
+@{
+    ViewData["Title"] = $"Assessment #{Model.Assessment.Id}";
+    var a = Model.Assessment;
+    var canEdit = User.IsInRole(AppRoles.Administrator) || User.IsInRole(AppRoles.RoadInspector);
+    var scoreColor = a.ConditionCategory switch
+    {
+        ConditionCategory.Good => "#16A34A",
+        ConditionCategory.Moderate => "#D97706",
+        ConditionCategory.Poor => "#EA580C",
+        _ => "#DC2626"
+    };
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <div class="small text-primary fw-bold">@Model.Road.RoadCode &bull; @Model.Inspection.InspectionCode</div>
+        <h2 class="fw-bold mb-1">Pavement Assessment Result #@a.Id</h2>
+        <p class="text-muted small mb-0">@Model.Road.Name &mdash; @Model.Inspection.InspectionLocation</p>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+        @if (canEdit)
+        {
+            <form asp-controller="Reports" asp-action="Generate" method="post" class="d-inline" data-loading="true" data-loading-text="Generating PDF inspection report...">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="assessmentId" value="@a.Id" />
+                <input type="hidden" name="downloadImmediately" value="true" />
+                <button type="submit" class="btn btn-danger btn-sm px-3">
+                    <i class="fa-solid fa-file-pdf me-1"></i>Download Report
+                </button>
+            </form>
+
+            <form asp-action="Reanalyse" asp-route-id="@a.Id" method="post" class="d-inline" data-loading="true" data-loading-text="Reanalysing road photograph...">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-outline-primary btn-sm px-3">
+                    <i class="fa-solid fa-rotate me-1"></i>Reanalyse Image
+                </button>
+            </form>
+        }
+        else if (Model.ExistingReports.Any())
+        {
+            <a asp-controller="Reports" asp-action="Download" asp-route-id="@Model.ExistingReports.First().Id" class="btn btn-danger btn-sm px-3">
+                <i class="fa-solid fa-file-pdf me-1"></i>Download Report
+            </a>
+        }
+
+        <a asp-controller="Notifications" asp-action="Index" class="btn btn-outline-primary btn-sm px-3">
+            <i class="fa-solid fa-bell me-1"></i>Back to Notifications
+        </a>
+        <a asp-controller="History" asp-action="Index" asp-route-roadId="@Model.Road.Id" class="btn btn-outline-info btn-sm px-3">
+            <i class="fa-solid fa-clock-rotate-left me-1"></i>View History
+        </a>
+        <a asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-secondary btn-sm px-3">
+            <i class="fa-solid fa-gauge-high me-1"></i>Return to Dashboard
+        </a>
+    </div>
+</div>
+
+@if (!a.IsVerifiedAI)
+{
+    <div class="alert alert-warning border-warning-subtle d-flex align-items-center gap-3 shadow-sm mb-4">
+        <i class="fa-solid fa-flask fa-lg"></i>
+        <div class="small">
+            <strong>Experimental / Non-YOLO Mode Active (@a.AnalysisMode):</strong>
+            Detections were generated using <code>@a.ModelName</code> without a verified trained YOLO model.
+            Please verify defect bounding boxes and score using the Engineer Review panel below before issuing work orders.
+        </div>
+    </div>
+}
+
+<!-- Top Score & Metadata Summary -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-4">
+        <div class="pv-card p-4 h-100 text-center d-flex flex-column justify-content-center" style="border-top:4px solid @scoreColor;">
+            <div class="small fw-bold text-uppercase text-muted mb-1">Overall Condition Score</div>
+            <div class="display-4 fw-bold mb-1" style="color:@scoreColor;">@a.ConditionScore.ToString("F1")<span class="fs-5 text-muted">/100</span></div>
+            <div class="mb-3">
+                <span class="badge badge-condition-@a.ConditionCategory px-3 py-2 fs-6">@a.ConditionCategory.ToString().ToUpperInvariant()</span>
+            </div>
+            <div class="progress mb-2" style="height:8px;">
+                <div class="progress-bar" role="progressbar" style="width:@(a.ConditionScore.ToString("F1", System.Globalization.CultureInfo.InvariantCulture))%; background-color:@scoreColor;"></div>
+            </div>
+            <div class="small text-muted">
+                Configurable Thresholds: Good &ge; @Model.ScoringConfig.GoodMinScore &bull; Mod &ge; @Model.ScoringConfig.ModerateMinScore &bull; Poor &ge; @Model.ScoringConfig.PoorMinScore
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="pv-card p-4 h-100">
+            <div class="row g-3">
+                <div class="col-6 col-md-3">
+                    <div class="small text-muted">Damage Count</div>
+                    <div class="h4 fw-bold mb-0">@a.TotalDamageCount</div>
+                    <div class="small text-muted">@a.PotholeCount Potholes, @a.CrackCount Cracks</div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="small text-muted">Severity Level</div>
+                    <div class="h4 fw-bold mb-0">@a.OverallSeverity</div>
+                    <div class="small text-muted">Area: @a.AffectedAreaPercentage.ToString("F1")%</div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="small text-muted">Avg Confidence</div>
+                    <div class="h4 fw-bold mb-0">@((a.AverageConfidence * 100).ToString("F1"))%</div>
+                    <div class="small text-muted">@a.ProcessingTimeMs.ToString("F0") ms</div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="small text-muted">Engine Status</div>
+                    <div class="fw-bold small mt-1">@(a.IsVerifiedAI ? "Verified YOLO AI" : "Experimental / Demo")</div>
+                    <div class="text-muted" style="font-size:0.75rem;">@a.ModelName</div>
+                </div>
+            </div>
+            <hr />
+            <div class="row g-2 small">
+                <div class="col-md-6"><strong>Inspector:</strong> @(a.Inspector?.FullName ?? a.Inspector?.Email ?? Model.Inspection.Inspector?.FullName ?? "System")</div>
+                <div class="col-md-6"><strong>Inspection Date:</strong> @Model.Inspection.InspectionDate.ToString("yyyy-MM-dd HH:mm") UTC</div>
+                <div class="col-md-6"><strong>Assessment Date:</strong> @a.AssessedAt.ToString("yyyy-MM-dd HH:mm") UTC</div>
+                <div class="col-md-6"><strong>Road Location:</strong> @Model.Road.Location (@Model.Road.City, @Model.Road.State)</div>
+                <div class="col-md-6">
+                    <strong>Review Status:</strong>
+                    @if (a.IsManuallyReviewed)
+                    {
+                        <span class="badge bg-primary-subtle text-primary">Engineer Reviewed (@a.ReviewedAt?.ToString("MMM dd"))</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-secondary-subtle text-secondary">Pending Engineer Review</span>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Side-by-Side Original & Annotated Photographs -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <div class="pv-card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="fw-bold mb-0"><i class="fa-regular fa-image text-secondary me-2"></i>Original Road Photograph</h6>
+                <span class="small text-muted">@Model.RoadImage.WidthPx &times; @Model.RoadImage.HeightPx px</span>
+            </div>
+            <div class="pv-img-frame">
+                <img src="@Model.RoadImage.RelativeFilePath" alt="Original road photograph" />
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="pv-card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="fw-bold mb-0"><i class="fa-solid fa-crosshairs text-info me-2"></i>AI-Annotated Photograph</h6>
+                <span class="badge @(a.IsVerifiedAI ? "bg-success" : "bg-info text-dark")">@a.AnalysisMode</span>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(Model.RoadImage.AnnotatedFilePath))
+            {
+                <div class="pv-img-frame">
+                    <img src="@Model.RoadImage.AnnotatedFilePath" alt="Annotated road photograph" />
+                </div>
+            }
+            else
+            {
+                <div class="pv-img-frame">
+                    <img src="@Model.RoadImage.RelativeFilePath" alt="Road photograph (no annotated overlay available)" />
+                </div>
+                <div class="small text-muted mt-2"><i class="fa-solid fa-circle-info me-1"></i>Annotated overlay unavailable; displaying original photograph.</div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Detected Defects Table -->
+<div class="pv-card p-4 mb-4">
+    <h5 class="fw-bold mb-3"><i class="fa-solid fa-list-ul text-primary me-2"></i>Detected Potholes, Cracks &amp; Surface Defects</h5>
+    @if (Model.Detections.Any())
+    {
+        <div class="table-responsive">
+            <table class="table pv-table mb-0">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Damage Category</th>
+                        <th>Confidence</th>
+                        <th>Severity</th>
+                        <th>Affected Area</th>
+                        <th>Bounding Box (x, y, w &times; h)</th>
+                        <th>Notes</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @{ int i = 1; }
+                    @foreach (var det in Model.Detections)
+                    {
+                        <tr>
+                            <td class="fw-bold small">@i</td>
+                            <td class="fw-semibold">@det.Category</td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="fw-semibold small">@((det.Confidence * 100).ToString("F1"))%</span>
+                                    <div class="progress flex-grow-1" style="height:6px; min-width:60px;">
+                                        <div class="progress-bar bg-info" style="width:@((det.Confidence * 100).ToString("F0"))%"></div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td><span class="badge @(det.Severity == DamageSeverity.Critical ? "bg-danger" : det.Severity == DamageSeverity.High ? "bg-warning text-dark" : "bg-secondary")">@det.Severity</span></td>
+                            <td class="small">@det.AffectedAreaPercentage.ToString("F2")%</td>
+                            <td class="small font-monospace">[@det.BBoxX, @det.BBoxY, @det.BBoxWidth&times;@det.BBoxHeight]</td>
+                            <td class="small text-muted">@det.Description</td>
+                        </tr>
+                        i++;
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        <div class="p-4 text-center text-muted small bg-light rounded">No pavement defects were detected in this photograph.</div>
+    }
+</div>
+
+<!-- Summary, Recommendations & Manual Engineering Review -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <div class="pv-card p-4 h-100">
+            <h5 class="fw-bold mb-3"><i class="fa-solid fa-file-lines text-primary me-2"></i>Assessment Summary &amp; Recommendations</h5>
+            <p class="small mb-3">@a.Summary</p>
+            <h6 class="fw-bold small text-uppercase text-muted">Maintenance Recommendations</h6>
+            <p class="small mb-3">@a.Recommendations</p>
+
+            @if (Model.ExistingReports.Any())
+            {
+                <h6 class="fw-bold small text-uppercase text-muted mt-3">Generated PDF Reports</h6>
+                <div class="list-group list-group-flush">
+                    @foreach (var rpt in Model.ExistingReports)
+                    {
+                        <a asp-controller="Reports" asp-action="Download" asp-route-id="@rpt.Id" class="list-group-item list-group-item-action px-0 d-flex justify-content-between align-items-center small">
+                            <span><i class="fa-solid fa-file-pdf text-danger me-2"></i>@rpt.ReportCode</span>
+                            <span class="text-muted">@rpt.GeneratedAt.ToString("MMM dd HH:mm")</span>
+                        </a>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="pv-card p-4 h-100">
+            <h5 class="fw-bold mb-2"><i class="fa-solid fa-user-check text-success me-2"></i>Engineer Review &amp; Manual Correction</h5>
+            <p class="small text-muted mb-3">Engineers can verify or override the automated score and classification. Every change is preserved in the audit trail.</p>
+
+            @if (a.IsManuallyReviewed && a.OriginalConditionScore.HasValue)
+            {
+                <div class="alert alert-info small py-2 mb-3">
+                    Original automated score was <strong>@a.OriginalConditionScore.Value.ToString("F1") (@a.OriginalConditionCategory)</strong>;
+                    overridden by <strong>@(a.ReviewedByUser?.FullName ?? "Engineer")</strong> on @a.ReviewedAt?.ToString("yyyy-MM-dd HH:mm").
+                </div>
+            }
+
+            @if (canEdit)
+            {
+                <form asp-action="SubmitReview" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="AssessmentId" value="@a.Id" />
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Score (0-100)</label>
+                            <input type="number" step="0.1" min="0" max="100" name="ConditionScore" value="@Model.ManualReview.ConditionScore.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" class="form-control form-control-sm" required />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Condition</label>
+                            <select name="ConditionCategory" class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<ConditionCategory>()" asp-for="ManualReview.ConditionCategory"></select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Severity</label>
+                            <select name="OverallSeverity" class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<DamageSeverity>()" asp-for="ManualReview.OverallSeverity"></select>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Review Justification</label>
+                        <textarea name="ReviewNotes" rows="2" class="form-control form-control-sm" required placeholder="Explain manual calibration or field verification...">@Model.ManualReview.ReviewNotes</textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Updated Recommendations</label>
+                        <textarea name="Recommendations" rows="2" class="form-control form-control-sm">@Model.ManualReview.Recommendations</textarea>
+                    </div>
+                    <button type="submit" class="btn btn-success btn-sm px-3 fw-semibold">
+                        <i class="fa-solid fa-check-double me-1"></i>Save Engineering Review
+                    </button>
+                </form>
+            }
+            else
+            {
+                <div class="small text-muted">
+                    <strong>Current Review Notes:</strong> @(string.IsNullOrEmpty(a.ReviewNotes) ? "No manual override applied." : a.ReviewNotes)
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@if (Model.ReviewAuditTrail.Any())
+{
+    <div class="pv-card p-4">
+        <h6 class="fw-bold mb-3"><i class="fa-solid fa-shield-halved text-secondary me-2"></i>Assessment Audit Trail</h6>
+        <div class="table-responsive">
+            <table class="table table-sm pv-table mb-0">
+                <thead>
+                    <tr>
+                        <th>Timestamp (UTC)</th>
+                        <th>User</th>
+                        <th>Action</th>
+                        <th>Details</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var log in Model.ReviewAuditTrail)
+                    {
+                        <tr>
+                            <td class="small text-muted">@log.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                            <td class="small">@(log.UserEmail ?? "System")</td>
+                            <td><span class="badge bg-light text-dark border">@log.Action</span></td>
+                            <td class="small">@log.Details</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

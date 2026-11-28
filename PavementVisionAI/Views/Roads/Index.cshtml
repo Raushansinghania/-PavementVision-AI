@@ -1,0 +1,180 @@
+@model RoadListViewModel
+@{
+    ViewData["Title"] = "Road Management";
+    var isAdmin = User.IsInRole(AppRoles.Administrator);
+    var canEdit = isAdmin || User.IsInRole(AppRoles.RoadInspector);
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">Road Inventory &amp; Corridor Management</h2>
+        <p class="text-muted small mb-0">Manage monitored road segments, filter by location or classification, and inspect condition history.</p>
+    </div>
+    @if (canEdit)
+    {
+        <a asp-action="Create" class="btn btn-primary">
+            <i class="fa-solid fa-plus me-2"></i>Add New Road
+        </a>
+    }
+</div>
+
+<div class="pv-card p-3 mb-4">
+    <form method="get" asp-action="Index" class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold">Search</label>
+            <input type="text" name="search" value="@Model.Search" class="form-control" placeholder="Road code, name, city, or corridor..." />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Location</label>
+            <select name="location" class="form-select">
+                <option value="">All Locations</option>
+                @foreach (var loc in Model.AvailableLocations)
+                {
+                    <option value="@loc" selected="@(Model.Location == loc)">@loc</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Road Type</label>
+            <select name="roadType" class="form-select" asp-items="Html.GetEnumSelectList<RoadType>()">
+                <option value="">All Road Types</option>
+            </select>
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-primary w-100"><i class="fa-solid fa-filter me-1"></i>Filter</button>
+            <a asp-action="Index" class="btn btn-outline-secondary" title="Reset"><i class="fa-solid fa-rotate-left"></i></a>
+        </div>
+    </form>
+</div>
+
+<div class="pv-card overflow-hidden">
+    @if (Model.Roads.Any())
+    {
+        <div class="table-responsive">
+            <table class="table pv-table mb-0">
+                <thead>
+                    <tr>
+                        <th>Road ID</th>
+                        <th>Road Name &amp; Location</th>
+                        <th>City / State</th>
+                        <th>Type</th>
+                        <th>Length</th>
+                        <th>Latest Condition</th>
+                        <th>Inspections</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.Roads)
+                    {
+                        <tr>
+                            <td>
+                                <span class="fw-bold text-primary">@r.RoadCode</span>
+                                @if (!r.IsApproved)
+                                {
+                                    <div><span class="badge bg-secondary-subtle text-secondary" style="font-size:0.68rem;">Pending Approval</span></div>
+                                }
+                            </td>
+                            <td>
+                                <div class="fw-semibold">@r.Name</div>
+                                <div class="small text-muted">@r.Location</div>
+                            </td>
+                            <td class="small">@r.City, @r.State</td>
+                            <td><span class="badge bg-light text-dark border">@r.RoadType</span></td>
+                            <td class="small">@r.LengthKm.ToString("F2") km</td>
+                            <td>
+                                @if (r.LatestConditionScore.HasValue && r.LatestConditionCategory.HasValue)
+                                {
+                                    <span class="badge badge-condition-@r.LatestConditionCategory">
+                                        @r.LatestConditionCategory (@r.LatestConditionScore.Value.ToString("F1"))
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">Not Assessed</span>
+                                }
+                            </td>
+                            <td class="small fw-semibold">@r.InspectionCount</td>
+                            <td class="text-end text-nowrap">
+                                <a asp-action="Details" asp-route-id="@r.Id" class="btn btn-sm btn-outline-primary" title="Details">
+                                    <i class="fa-solid fa-eye"></i>
+                                </a>
+                                @if (canEdit)
+                                {
+                                    <a asp-action="Edit" asp-route-id="@r.Id" class="btn btn-sm btn-outline-secondary" title="Edit">
+                                        <i class="fa-solid fa-pen"></i>
+                                    </a>
+                                    <a asp-controller="Upload" asp-action="Index" asp-route-roadId="@r.Id" class="btn btn-sm btn-outline-info" title="Upload Photos">
+                                        <i class="fa-solid fa-camera"></i>
+                                    </a>
+                                }
+                                @if (isAdmin)
+                                {
+                                    <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteRoadModal"
+                                            data-road-id="@r.Id" data-road-name="@r.RoadCode — @r.Name" title="Delete">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_Pagination" model="Model.Pagination" />
+    }
+    else
+    {
+        <div class="p-5 text-center text-muted">
+            <i class="fa-solid fa-road fa-2x mb-2 opacity-50"></i>
+            <h6>No matching roads found</h6>
+            <p class="small mb-3">Try clearing your filters or add a new road segment to begin monitoring.</p>
+            @if (canEdit)
+            {
+                <a asp-action="Create" class="btn btn-primary btn-sm">Add First Road</a>
+            }
+        </div>
+    }
+</div>
+
+@if (isAdmin)
+{
+    <div class="modal fade" id="deleteRoadModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold text-danger"><i class="fa-solid fa-triangle-exclamation me-2"></i>Confirm Road Archive</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form asp-action="Delete" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" id="deleteRoadId" />
+                    <div class="modal-body">
+                        Are you sure you want to delete/archive <strong id="deleteRoadLabel"></strong>? Existing inspection records will be preserved safely via soft deletion.
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-danger">Confirm Delete</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+<script>
+    const delModal = document.getElementById("deleteRoadModal");
+    if (delModal) {
+        delModal.addEventListener("show.bs.modal", function (event) {
+            const btn = event.relatedTarget;
+            document.getElementById("deleteRoadId").value = btn.getAttribute("data-road-id");
+            document.getElementById("deleteRoadLabel").textContent = btn.getAttribute("data-road-name");
+        });
+    }
+    @if (Model.RoadType.HasValue)
+    {
+        <text>document.querySelector("select[name='roadType']").value = "@((int)Model.RoadType.Value)";</text>
+    }
+</script>
+}

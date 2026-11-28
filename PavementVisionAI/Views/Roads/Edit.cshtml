@@ -1,0 +1,77 @@
+@model RoadFormViewModel
+@{
+    ViewData["Title"] = "Edit Road";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="pv-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="fw-bold mb-0"><i class="fa-solid fa-pen-to-square text-primary me-2"></i>Edit Road — @Model.RoadCode</h4>
+                <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-sm btn-outline-secondary">Cancel</a>
+            </div>
+
+            <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="Id" />
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger small"></div>
+
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label asp-for="RoadCode" class="form-label small fw-semibold"></label>
+                        <input asp-for="RoadCode" class="form-control" />
+                        <span asp-validation-for="RoadCode" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-8">
+                        <label asp-for="Name" class="form-label small fw-semibold"></label>
+                        <input asp-for="Name" class="form-control" />
+                        <span asp-validation-for="Name" class="text-danger small"></span>
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Location" class="form-label small fw-semibold"></label>
+                        <input asp-for="Location" class="form-control" />
+                        <span asp-validation-for="Location" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="City" class="form-label small fw-semibold"></label>
+                        <input asp-for="City" class="form-control" />
+                        <span asp-validation-for="City" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="State" class="form-label small fw-semibold"></label>
+                        <input asp-for="State" class="form-control" />
+                        <span asp-validation-for="State" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="RoadType" class="form-label small fw-semibold"></label>
+                        <select asp-for="RoadType" class="form-select" asp-items="Html.GetEnumSelectList<RoadType>()"></select>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="LengthKm" class="form-label small fw-semibold"></label>
+                        <input asp-for="LengthKm" class="form-control" type="number" step="0.01" />
+                        <span asp-validation-for="LengthKm" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="SurfaceMaterial" class="form-label small fw-semibold"></label>
+                        <input asp-for="SurfaceMaterial" class="form-control" />
+                    </div>
+                    <div class="col-12">
+                        <label asp-for="Description" class="form-label small fw-semibold"></label>
+                        <textarea asp-for="Description" rows="3" class="form-control"></textarea>
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check">
+                            <input asp-for="IsApproved" class="form-check-input" />
+                            <label asp-for="IsApproved" class="form-check-label small"></label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 mt-4">
+                    <a asp-action="Index" class="btn btn-light">Back to List</a>
+                    <button type="submit" class="btn btn-primary px-4"><i class="fa-solid fa-check me-2"></i>Update Road</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

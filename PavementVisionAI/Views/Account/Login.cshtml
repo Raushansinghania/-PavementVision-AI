@@ -1,0 +1,79 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "Sign In";
+    ViewData["UsePublicLayout"] = true;
+}
+
+<div class="pv-auth-wrapper">
+    <div class="pv-auth-card row g-0">
+        <div class="col-lg-5 p-4 p-lg-5 text-white d-flex flex-column justify-content-between" style="background:linear-gradient(160deg,#0B1F3A 0%,#163B6B 100%);">
+            <div>
+                <a asp-controller="Home" asp-action="Index" class="d-inline-flex align-items-center gap-2 text-white text-decoration-none mb-4">
+                    <img src="~/images/logo.svg" width="36" height="36" alt="Logo" />
+                    <span class="fw-bold fs-5">PavementVision AI</span>
+                </a>
+                <h2 class="fw-bold mb-3">Road Infrastructure Intelligence</h2>
+                <p class="small text-light opacity-75">
+                    Sign in to upload field road photographs, run automated defect detection, review condition scores, and export PDF inspection reports.
+                </p>
+            </div>
+
+            <div class="p-3 rounded-3 mt-4" style="background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.14);">
+                <div class="small fw-bold text-info mb-2"><i class="fa-solid fa-key me-1"></i>Seeded Evaluation Accounts</div>
+                <div class="small mb-1"><strong>Admin:</strong> <code>admin@pavementvision.ai</code> / <code>Admin@12345</code></div>
+                <div class="small mb-1"><strong>Inspector:</strong> <code>inspector@pavementvision.ai</code> / <code>Inspector@12345</code></div>
+                <div class="small mb-0"><strong>Viewer:</strong> <code>viewer@pavementvision.ai</code> / <code>Viewer@12345</code></div>
+            </div>
+        </div>
+
+        <div class="col-lg-7 p-4 p-lg-5">
+            <h3 class="fw-bold mb-1">Welcome back</h3>
+            <p class="text-muted small mb-4">Enter your credentials to access your PavementVision AI workspace.</p>
+
+            @if (TempData["SuccessMessage"] != null)
+            {
+                <div class="alert alert-success small">@TempData["SuccessMessage"]</div>
+            }
+
+            <form asp-action="Login" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="ReturnUrl" />
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger small py-2"></div>
+
+                <div class="mb-3">
+                    <label asp-for="Email" class="form-label fw-semibold small"></label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light"><i class="fa-regular fa-envelope text-muted"></i></span>
+                        <input asp-for="Email" class="form-control" placeholder="name@agency.gov" autocomplete="username" />
+                    </div>
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between">
+                        <label asp-for="Password" class="form-label fw-semibold small"></label>
+                        <a asp-action="ForgotPassword" class="small text-decoration-none">Forgot password?</a>
+                    </div>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light"><i class="fa-solid fa-lock text-muted"></i></span>
+                        <input asp-for="Password" class="form-control" placeholder="Enter your password" autocomplete="current-password" />
+                    </div>
+                    <span asp-validation-for="Password" class="text-danger small"></span>
+                </div>
+
+                <div class="form-check mb-4">
+                    <input asp-for="RememberMe" class="form-check-input" />
+                    <label asp-for="RememberMe" class="form-check-label small text-muted"></label>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+                    <i class="fa-solid fa-right-to-bracket me-2"></i>Sign In
+                </button>
+            </form>
+
+            <div class="text-center mt-4 small text-muted">
+                Need an inspector or viewer account? <a asp-action="Register" class="fw-semibold text-decoration-none">Create an account</a>
+            </div>
+        </div>
+    </div>
+</div>

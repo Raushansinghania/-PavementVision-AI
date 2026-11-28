@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="PavementVisionAI.Tests/PavementVisionAI.Tests.csproj" />
+  <Project Path="PavementVisionAI/PavementVisionAI.csproj" />
+</Solution>

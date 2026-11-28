@@ -1,0 +1,249 @@
+@model ImageUploadViewModel
+@{
+    ViewData["Title"] = "Upload Road Photographs";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">Road Photograph Upload &amp; Inspection Intake</h2>
+        <p class="text-muted small mb-0">Upload JPG, JPEG, or PNG field photographs. Multiple photos per inspection are supported.</p>
+    </div>
+    @if (Model.MLHealth?.IsOnline == true)
+    {
+        <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+            <i class="fa-solid fa-microchip me-1"></i>Vision Engine Online (@Model.MLHealth.AnalysisMode)
+        </span>
+    }
+    else
+    {
+        <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-3 py-2">
+            <i class="fa-solid fa-triangle-exclamation me-1"></i>Python MLService Offline (Demo Fallback Active if Enabled)
+        </span>
+    }
+</div>
+
+<form asp-action="Index" method="post" enctype="multipart/form-data" data-loading="true" data-loading-text="Validating photographs and running pavement defect analysis...">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger small"></div>
+
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="pv-card p-4 h-100">
+                <h5 class="fw-bold mb-3"><i class="fa-solid fa-clipboard text-primary me-2"></i>Inspection Metadata</h5>
+
+                <div class="mb-3">
+                    <label asp-for="RoadId" class="form-label small fw-semibold"></label>
+                    <select asp-for="RoadId" class="form-select" id="roadSelect">
+                        <option value="">-- Select Road --</option>
+                        @foreach (var r in Model.Roads)
+                        {
+                            <option value="@r.Id" data-location="@r.DefaultLocation" selected="@(Model.RoadId == r.Id)">@r.DisplayText</option>
+                        }
+                    </select>
+                    <span asp-validation-for="RoadId" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="InspectionLocation" class="form-label small fw-semibold"></label>
+                    <input asp-for="InspectionLocation" class="form-control" id="inspectionLocationInput" placeholder="e.g. Milepost 14.2 Northbound Lane 1" />
+                    <span asp-validation-for="InspectionLocation" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="WeatherCondition" class="form-label small fw-semibold"></label>
+                    <select asp-for="WeatherCondition" class="form-select">
+                        <option value="Clear / Dry">Clear / Dry</option>
+                        <option value="Overcast / Dry">Overcast / Dry</option>
+                        <option value="Wet / Post-Rain">Wet / Post-Rain</option>
+                        <option value="Low Light / Dusk">Low Light / Dusk</option>
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Notes" class="form-label small fw-semibold"></label>
+                    <textarea asp-for="Notes" rows="3" class="form-control" placeholder="Field observations, traffic load, drainage issues..."></textarea>
+                </div>
+
+                <div class="form-check form-switch mb-3">
+                    <input asp-for="RunAnalysisImmediately" class="form-check-input" />
+                    <label asp-for="RunAnalysisImmediately" class="form-check-label small fw-semibold"></label>
+                </div>
+
+                <div class="p-3 rounded-3 bg-light border small text-muted">
+                    <i class="fa-solid fa-shield-halved text-primary me-1"></i>
+                    Server-side validation verifies real JPEG/PNG file headers, enforces a 15 MB per-image limit, and generates unique safe filenames.
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="pv-card p-4 h-100 d-flex flex-column">
+                <h5 class="fw-bold mb-3"><i class="fa-solid fa-images text-info me-2"></i>Road Photographs</h5>
+
+                <div class="pv-dropzone mb-3" id="dropzone">
+                    <input type="file" name="Photos" id="photoInput" accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple class="d-none" />
+                    <i class="fa-solid fa-cloud-arrow-up fa-3x text-primary mb-2"></i>
+                    <h6 class="fw-bold mb-1">Drag &amp; Drop Road Photographs Here</h6>
+                    <p class="small text-muted mb-2">or click to browse multiple JPG, JPEG, or PNG images (max 15 MB each)</p>
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="browseBtn">
+                        <i class="fa-regular fa-folder-open me-1"></i>Select Files
+                    </button>
+                </div>
+                <span asp-validation-for="Photos" class="text-danger small mb-2"></span>
+                <div id="clientUploadAlert" class="alert alert-warning small py-2 d-none mb-2"></div>
+
+                <div id="previewContainer" class="pv-preview-grid mb-3"></div>
+
+                <div id="emptyPreviewState" class="text-center text-muted small py-3 border rounded-3 bg-light mt-auto mb-3">
+                    No photographs selected yet. Previews will appear here before upload.
+                </div>
+
+                <div class="mt-auto d-flex justify-content-between align-items-center pt-2 border-top">
+                    <span class="small text-muted" id="fileCountLabel">0 file(s) selected</span>
+                    <button type="submit" class="btn btn-primary px-4 fw-semibold" id="submitUploadBtn">
+                        <i class="fa-solid fa-wand-magic-sparkles me-2"></i>Upload &amp; Process Photographs
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+    const roadSelect = document.getElementById("roadSelect");
+    const locInput = document.getElementById("inspectionLocationInput");
+    roadSelect.addEventListener("change", function () {
+        const opt = roadSelect.options[roadSelect.selectedIndex];
+        const defLoc = opt.getAttribute("data-location");
+        if (defLoc) locInput.value = defLoc;
+    });
+
+    const dropzone = document.getElementById("dropzone");
+    const photoInput = document.getElementById("photoInput");
+    const browseBtn = document.getElementById("browseBtn");
+    const previewContainer = document.getElementById("previewContainer");
+    const emptyState = document.getElementById("emptyPreviewState");
+    const fileCountLabel = document.getElementById("fileCountLabel");
+
+    let selectedFiles = new DataTransfer();
+
+    browseBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        photoInput.click();
+    });
+    dropzone.addEventListener("click", () => photoInput.click());
+
+    ["dragenter", "dragover"].forEach(evt => {
+        dropzone.addEventListener(evt, e => {
+            e.preventDefault();
+            dropzone.classList.add("drag-over");
+        });
+    });
+
+    ["dragleave", "drop"].forEach(evt => {
+        dropzone.addEventListener(evt, e => {
+            e.preventDefault();
+            dropzone.classList.remove("drag-over");
+        });
+    });
+
+    dropzone.addEventListener("drop", e => {
+        addFiles(e.dataTransfer.files);
+    });
+
+    photoInput.addEventListener("change", () => {
+        addFiles(photoInput.files);
+    });
+
+    function addFiles(files) {
+        const alertEl = document.getElementById("clientUploadAlert");
+        const skipped = [];
+        const maxBytes = 15 * 1024 * 1024;
+
+        for (const f of files) {
+            if (!/\.(jpe?g|png)$/i.test(f.name)) {
+                skipped.push(`${f.name} (unsupported type)`);
+                continue;
+            }
+            if (f.size > maxBytes) {
+                skipped.push(`${f.name} (exceeds 15 MB)`);
+                continue;
+            }
+            selectedFiles.items.add(f);
+        }
+
+        if (alertEl) {
+            if (skipped.length > 0) {
+                alertEl.textContent = `Skipped invalid file(s): ${skipped.join(", ")}. Only JPG, JPEG, and PNG files up to 15 MB are accepted.`;
+                alertEl.classList.remove("d-none");
+            } else {
+                alertEl.classList.add("d-none");
+            }
+        }
+
+        photoInput.files = selectedFiles.files;
+        renderPreviews();
+    }
+
+    function removeFile(index) {
+        const next = new DataTransfer();
+        Array.from(selectedFiles.files).forEach((f, i) => {
+            if (i !== index) next.items.add(f);
+        });
+        selectedFiles = next;
+        photoInput.files = selectedFiles.files;
+        renderPreviews();
+    }
+
+    function renderPreviews() {
+        previewContainer.innerHTML = "";
+        const files = Array.from(selectedFiles.files);
+        fileCountLabel.textContent = `${files.length} file(s) selected`;
+        emptyState.classList.toggle("d-none", files.length > 0);
+
+        files.forEach((file, idx) => {
+            const card = document.createElement("div");
+            card.className = "pv-preview-item shadow-sm";
+            const url = URL.createObjectURL(file);
+            const sizeKb = (file.size / 1024).toFixed(0);
+
+            const img = document.createElement("img");
+            img.src = url;
+            img.alt = file.name;
+
+            const footer = document.createElement("div");
+            footer.className = "p-2 d-flex justify-content-between align-items-center";
+
+            const meta = document.createElement("div");
+            meta.className = "text-truncate pe-1";
+            meta.style.fontSize = "0.74rem";
+            meta.title = file.name;
+
+            const nameDiv = document.createElement("div");
+            nameDiv.className = "fw-semibold text-truncate";
+            nameDiv.textContent = file.name;
+
+            const sizeDiv = document.createElement("div");
+            sizeDiv.className = "text-muted";
+            sizeDiv.textContent = `${sizeKb} KB`;
+
+            meta.appendChild(nameDiv);
+            meta.appendChild(sizeDiv);
+
+            const removeBtn = document.createElement("button");
+            removeBtn.type = "button";
+            removeBtn.className = "btn btn-sm btn-outline-danger py-0 px-1";
+            removeBtn.title = "Remove";
+            removeBtn.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+            removeBtn.addEventListener("click", () => removeFile(idx));
+
+            footer.appendChild(meta);
+            footer.appendChild(removeBtn);
+            card.appendChild(img);
+            card.appendChild(footer);
+            previewContainer.appendChild(card);
+        });
+    }
+</script>
+}

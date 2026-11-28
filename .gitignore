@@ -1,0 +1,74 @@
+## Visual Studio / IDE
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+.idea/
+
+## .NET Build Artifacts & Test Results
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+[Bb]uild/
+bld/
+[Ll]og/
+[Ll]ogs/
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+*.nupkg
+*.snupkg
+
+## Python & MLService
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.Python
+venv/
+.venv/
+env/
+ENV/
+.pytest_cache/
+
+## Environment, Secrets & Private Credentials
+.env
+.env.*
+!.env.example
+secrets.json
+appsettings.*.local.json
+*.pfx
+*.p12
+*.key
+*.pem
+*.crt
+
+## Local Databases & Backups
+*.mdf
+*.ldf
+*.ndf
+*.bak
+*.db
+*.sqlite
+*.sqlite3
+
+## Runtime Generated Uploads, Reports & Trained Model Weights
+PavementVisionAI/App_Data/Reports/*.pdf
+PavementVisionAI/wwwroot/uploads/
+PavementVisionAI/MLService/models/*.pt
+PavementVisionAI/MLService/models/*.onnx
+
+## Temporary & OS Files
+*.tmp
+*.temp
+*.log
+*.cache
+.DS_Store
+Thumbs.db

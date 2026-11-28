@@ -1,0 +1,158 @@
+@model AIDetectionHubViewModel
+@{
+    ViewData["Title"] = "AI Damage Detection Hub";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h2 class="fw-bold mb-1">AI Damage Detection Console</h2>
+        <p class="text-muted small mb-0">Monitor the Python OpenCV/YOLO computer vision microservice and trigger defect analysis on queued photographs.</p>
+    </div>
+    <a asp-controller="Upload" asp-action="Index" class="btn btn-primary btn-sm">
+        <i class="fa-solid fa-cloud-arrow-up me-1"></i>Upload New Photographs
+    </a>
+</div>
+
+<div class="pv-card p-4 mb-4 border-start border-4 @(Model.MLHealth.IsOnline ? (Model.MLHealth.IsVerifiedAI ? "border-success" : "border-info") : "border-warning")">
+    <div class="row align-items-center g-3">
+        <div class="col-md-8">
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <h5 class="fw-bold mb-0">Computer Vision Pipeline Status</h5>
+                @if (Model.MLHealth.IsOnline)
+                {
+                    <span class="badge @(Model.MLHealth.IsVerifiedAI ? "bg-success" : "bg-info text-dark")">
+                        @Model.MLHealth.AnalysisMode
+                    </span>
+                }
+                else
+                {
+                    <span class="badge bg-warning text-dark">OFFLINE</span>
+                }
+            </div>
+            <p class="small text-muted mb-1"><strong>Active Engine:</strong> @Model.MLHealth.ModelName</p>
+            <p class="small mb-0 text-dark">@Model.MLHealth.Message</p>
+        </div>
+        <div class="col-md-4 text-md-end">
+            @if (!Model.MLHealth.IsVerifiedAI)
+            {
+                <div class="p-2 rounded bg-light border small text-start">
+                    <strong>YOLO Integration Ready:</strong> Place trained weights at <code>MLService/models/pavement_yolo.pt</code> to activate verified YOLO inference.
+                </div>
+            }
+            else
+            {
+                <span class="badge bg-success-subtle text-success p-2"><i class="fa-solid fa-shield-check me-1"></i>Verified AI Model Active</span>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="pv-card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h5 class="fw-bold mb-0"><i class="fa-solid fa-hourglass-half text-warning me-2"></i>Pending &amp; Failed Image Queue (@Model.PendingImages.Count)</h5>
+        @if (Model.PendingImages.Any())
+        {
+            <form asp-action="AnalyzeAllPending" method="post" data-loading="true" data-loading-text="Running batch vision analysis on all queued photographs...">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-sm btn-primary">
+                    <i class="fa-solid fa-forward-fast me-1"></i>Analyze All Pending (@Model.PendingImages.Count)
+                </button>
+            </form>
+        }
+    </div>
+    @if (Model.PendingImages.Any())
+    {
+        <div class="table-responsive">
+            <table class="table pv-table mb-0">
+                <thead>
+                    <tr>
+                        <th>Thumbnail</th>
+                        <th>Road</th>
+                        <th>Inspection</th>
+                        <th>Status</th>
+                        <th>Uploaded</th>
+                        <th class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var img in Model.PendingImages)
+                    {
+                        <tr>
+                            <td><img src="@img.RelativeFilePath" alt="@img.OriginalFileName" class="rounded border" style="width:72px;height:48px;object-fit:cover;" /></td>
+                            <td class="small fw-semibold">@img.Road?.RoadCode — @img.Road?.Name</td>
+                            <td class="small">@img.Inspection?.InspectionCode</td>
+                            <td>
+                                <span class="badge @(img.ProcessingStatus == ImageProcessingStatus.Failed ? "bg-danger" : "bg-warning text-dark")">@img.ProcessingStatus</span>
+                                @if (!string.IsNullOrEmpty(img.ProcessingError))
+                                {
+                                    <div class="text-danger" style="font-size:0.72rem;">@img.ProcessingError</div>
+                                }
+                            </td>
+                            <td class="small text-muted">@img.UploadedAt.ToString("MMM dd HH:mm")</td>
+                            <td class="text-end">
+                                <form asp-action="AnalyzeImage" method="post" data-loading="true" data-loading-text="Analyzing photograph with Vision Service...">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="roadImageId" value="@img.Id" />
+                                    <button type="submit" class="btn btn-sm btn-primary">
+                                        <i class="fa-solid fa-play me-1"></i>Run AI Detection
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        <div class="text-center py-4 text-muted small">
+            <i class="fa-solid fa-check-circle text-success fa-lg mb-2"></i>
+            <div>All uploaded road photographs have been processed.</div>
+        </div>
+    }
+</div>
+
+<div class="pv-card p-4">
+    <h5 class="fw-bold mb-3"><i class="fa-solid fa-clock-rotate-left text-primary me-2"></i>Recent AI Detections</h5>
+    @if (Model.RecentAssessments.Any())
+    {
+        <div class="table-responsive">
+            <table class="table pv-table mb-0">
+                <thead>
+                    <tr>
+                        <th>Annotated</th>
+                        <th>Road</th>
+                        <th>Mode</th>
+                        <th>Defects</th>
+                        <th>Score</th>
+                        <th>Condition</th>
+                        <th class="text-end">Details</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var a in Model.RecentAssessments)
+                    {
+                        <tr>
+                            <td><img src="@(a.RoadImage?.AnnotatedFilePath ?? a.RoadImage?.RelativeFilePath)" alt="Annotated" class="rounded border" style="width:76px;height:48px;object-fit:cover;" /></td>
+                            <td class="small fw-semibold">@a.Road?.RoadCode — @a.Road?.Name</td>
+                            <td>
+                                <span class="badge @(a.IsVerifiedAI ? "bg-success" : "bg-info-subtle text-dark border")">@a.AnalysisMode</span>
+                            </td>
+                            <td class="small">@a.TotalDamageCount (@a.PotholeCount P / @a.CrackCount C)</td>
+                            <td class="fw-bold">@a.ConditionScore.ToString("F1")</td>
+                            <td><span class="badge badge-condition-@a.ConditionCategory">@a.ConditionCategory</span></td>
+                            <td class="text-end">
+                                <a asp-controller="Assessments" asp-action="Details" asp-route-id="@a.Id" class="btn btn-sm btn-outline-primary">Open Result</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        <div class="text-center py-4 text-muted small">No detections recorded yet.</div>
+    }
+</div>
